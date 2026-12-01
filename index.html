@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspecciones Integrales - Zonas de Acopio de Residuos | Falcon Farms</title>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <style>
+    :root {
+      --verde: #2a8b37;
+      --verde-oscuro: #1e6627;
+      --gris-borde: #cbd5e1;
+      --gris-fondo: #f4f6f8;
+      --texto: #1e293b;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--gris-fondo); color: var(--texto); padding: 15px; }
+    .container {
+      max-width: 1360px; margin: auto; background: #fff;
+      border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      padding: 20px; border-top: 6px solid var(--verde);
+    }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; border-bottom: 2px solid var(--verde);
+      padding-bottom: 15px; margin-bottom: 20px; gap: 10px;
+    }
+    .header h1 { margin: 0; font-size: 1.2rem; color: var(--verde-oscuro); }
+    .header p { margin: 4px 0 0; font-size: 0.9rem; color: #555; }
+    .badge {
+      background: #e8f5e9; color: var(--verde-oscuro); padding: 6px 12px;
+      border-radius: 6px; font-size: 0.82rem; font-weight: bold; border: 1px solid var(--verde);
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 15px; margin-bottom: 20px; background: #f8fafc; padding: 15px;
+      border-radius: 8px; border: 1px solid var(--gris-borde);
+    }
+    .field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 5px; }
+    .field input, .field textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid #94a3b8;
+      border-radius: 6px; font-size: 0.95rem;
+    }
+    .section-title {
+      background: var(--verde); color: #fff; padding: 10px 14px;
+      font-weight: 700; border-radius: 6px 6px 0 0; margin-top: 25px;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.96rem;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--gris-borde); border-top: none; }
+    table { width: 100%; border-collapse: collapse; min-width: 1080px; }
+    th, td { border: 1px solid var(--gris-borde); padding: 7px; font-size: 0.85rem; vertical-align: middle; }
+    th { background: #e2e8f0; text-align: center; font-weight: 700; }
+    td.num { text-align: center; font-weight: bold; width: 42px; }
+    td.aspecto { font-weight: 600; background: #f8fafc; width: 145px; }
+    select.eval {
+      width: 100%; padding: 5px; border-radius: 5px; border: 1px solid #94a3b8;
+      font-weight: 600; cursor: pointer; font-size: 0.82rem;
+    }
+    select.eval[data-val="VACIO"] { background: #ffffff; color: #334155; }
+    select.eval[data-val="CUMPLE"] { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    select.eval[data-val="NO_CUMPLE"] { background: #fee2e2; color: #991b1b; border-color: #ef4444; }
+    select.eval[data-val="NA"] { background: #f1f5f9; color: #475569; }
+    .obs-cell { display: flex; flex-direction: column; gap: 6px; }
+    .obs-row { display: flex; gap: 6px; align-items: center; }
+    input.obs { flex: 1; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; min-width: 120px; }
+    .btn-foto {
+      background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8;
+      padding: 6px 9px; border-radius: 5px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-foto.cargada { background: #dcfce7; color: #166534; border-color: #22c55e; }
+    .preview-wrap { display: none; align-items: center; gap: 8px; }
+    .preview-wrap img { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; border: 1px solid #94a3b8; }
+    .btn-quitar-foto {
+      background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
+      padding: 3px 7px; border-radius: 4px; font-size: 0.75rem; cursor: pointer;
+    }
+    tr.total-row td { background: #ecfdf5; font-weight: 700; text-align: center; color: #065f46; }
+    .dictamen-box {
+      margin-top: 25px; background: #f8fafc; border: 1px solid var(--gris-borde);
+      border-radius: 8px; padding: 16px;
+    }
+    .dictamen-box h3 { margin-top: 0; color: var(--verde-oscuro); }
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; justify-content: flex-end;
+    }
+    button.main-btn {
+      padding: 12px 20px; border: none; border-radius: 7px; font-size: 0.95rem;
+      font-weight: 700; cursor: pointer;
+    }
+    .btn-dictamen { background: #334155; color: #fff; }
+    .btn-excel { background: #0f766e; color: #fff; }
+    .btn-save { background: var(--verde); color: #fff; }
+    #estadoEnvio {
+      margin-top: 12px; font-weight: 600; padding: 10px; border-radius: 6px;
+      display: none; word-break: break-word;
+    }
+    .alerta-gesto-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      z-index: 9999; align-items: center; justify-content: center; padding: 16px;
+    }
+    .alerta-gesto-box {
+      background: #fff; border-radius: 10px; max-width: 380px; width: 100%;
+      padding: 18px; border-top: 5px solid var(--verde); box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .alerta-gesto-box h4 { margin: 0 0 8px; color: var(--verde-oscuro); font-size: 1rem; }
+    .alerta-gesto-box p { margin: 0 0 14px; font-size: 0.9rem; color: #334155; line-height: 1.4; }
+    .alerta-gesto-btns { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-seguir { background: var(--verde); color: #fff; border: none; padding: 9px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+    .btn-cancelar-insp { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 9px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="alerta-gesto-overlay" id="alertaGestoRapido">
+    <div class="alerta-gesto-box">
+      <h4>¿Deseas continuar o cancelar la inspección?</h4>
+      <p>Detectamos un movimiento rápido en la pantalla. Si vas a salir o limpiar, puedes perder lo que ya diligenciaste.</p>
+      <div class="alerta-gesto-btns">
+        <button type="button" class="btn-cancelar-insp" onclick="limpiarFormularioConAviso()">Cancelar / Limpiar</button>
+        <button type="button" class="btn-seguir" onclick="cerrarAlertaGesto()">Seguir aquí</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="header">
+    <div>
+      <h1>FALCON FARMS DE COLOMBIA SA - FINCA TORREMOLINOS</h1>
+      <p>INSPECCIONES INTEGRALES PARA ZONAS DE ACOPIO DE RESIDUOS</p>
+    </div>
+    <div class="badge">Versión 1 (feb-26)</div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="field">
+      <label for="fechaInspeccion">FECHA DE INSPECCIÓN *</label>
+      <input type="date" id="fechaInspeccion" required>
+    </div>
+    <div class="field">
+      <label for="realizoInspeccion">REALIZÓ INSPECCIÓN (Nombre completo) *</label>
+      <input type="text" id="realizoInspeccion" placeholder="Ej: Juan Pérez" required>
+    </div>
+  </div>
+
+  <div id="formularioBloques"></div>
+
+  <div class="dictamen-box">
+    <h3>Dictamen Técnico / Resumen de Hallazgos</h3>
+    <p style="font-size:0.85rem; color:#475569; margin-top:-6px;">
+      Se genera automáticamente con los porcentajes y los ítems marcados en <b>No cumple</b>. Puedes editarlo antes de guardar.
+    </p>
+    <div class="field">
+      <textarea id="textoDictamen" rows="6" placeholder="Haz clic en 'Generar / Actualizar Dictamen' o completa la inspección..."></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="main-btn btn-dictamen" onclick="generarDictamen()">Generar / Actualizar Dictamen</button>
+    <button type="button" class="main-btn btn-excel" onclick="exportarExcel()">Descargar Formato Excel</button>
+    <button type="button" class="main-btn btn-save" id="btnGuardar" onclick="enviarABaseDatos()">Guardar en Base de Datos</button>
+  </div>
+
+  <div id="estadoEnvio"></div>
+</div>
+
+<script>
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJg7VxBt5LeU16RGzfF1qaHfaPK9JBydzsGMDgZbdSknAQqrVnutVpCWmLlpGHvHavbA/exec";
+  const FOTOS_ITEMS = {};
+  let guardandoDatos = false;
+  let inicioY = 0;
+  let inicioTiempo = 0;
+  let ultimaAlertaGesto = 0;
+
+  const ZONAS = [
+    { key: "noAprov", label: "No aprovechables", prefix: "noaprov" },
+    { key: "aprov", label: "Aprovechables", prefix: "aprov" },
+    { key: "respel", label: "RESPEL", prefix: "respel" },
+    { key: "veg", label: "Vegetales", prefix: "veg" }
+  ];
+
+  const ESTRUCTURA = [
+    {
+      id: "instalaciones",
+      titulo: "INSTALACIONES",
+      frecuencia: "Frecuencia recomendada Cada 4 meses",
+      items: [
+        { aspecto: "Infraestructura", num: 1, texto: "Encerramiento Seguro y en buen estado" },
+        { aspecto: "Infraestructura", num: 2, texto: "Piso sin grietas, no absorbente y de fácil limpieza" },
+        { aspecto: "Infraestructura", num: 4, texto: "Techo en buen estado y sin goteras" },
+        { aspecto: "Infraestructura", num: 5, texto: "Puertas en buen estado y con candados" },
+        { aspecto: "Ventilación e Iluminación", num: 6, texto: "Natural suficiente" },
+        { aspecto: "Ventilación e Iluminación", num: 7, texto: "Interna artificial suficiente, bombillas en buen estado" },
+        { aspecto: "Ventilación e Iluminación", num: 8, texto: "Externa artificial suficiente para áreas críticas." },
+        { aspecto: "Señalización", num: 9, texto: "Prohibitiva: Comer, fumar, Acceso Restringido, IRES" },
+        { aspecto: "Señalización", num: 10, texto: "Informativa de acuerdo a los riesgos, incluyendo obligatoriedad de uso de EPPs" },
+        { aspecto: "Señalización", num: 11, texto: "De emergencia (Ruta de evacuación, extintores, camilla, pto de encuentro, salida de emergencia" }
+      ]
+    },
+    {
+      id: "proceso",
+      titulo: "PROCESO",
+      frecuencia: "Frecuencia recomendada cada 2 meses",
+      items: [
+        { aspecto: "Almacenamiento Residuos", num: 1, texto: "Almacenamiento ordenado de residuos" },
+        { aspecto: "Almacenamiento Residuos", num: 2, texto: "Correcta separación de residuos" },
+        { aspecto: "Almacenamiento Residuos", num: 3, texto: "Bolsa de residuos peligrosos con nombre del producto, fecha y rótulo de advertencia de riesgo de las Naciones Unidas 9" },
+        { aspecto: "Almacenamiento Residuos", num: 4, texto: "Almacenamiento de lámparas fluorescentes que eviten su ruptura" },
+        { aspecto: "Almacenamiento Residuos", num: 5, texto: "Almacenamiento aceite usado confinado y señalizado como RESPEL" },
+        { aspecto: "Almacenamiento Residuos", num: 6, texto: "Pilas alineadas manteniendo su punto de equilibrio" },
+        { aspecto: "Almacenamiento Residuos", num: 7, texto: "Correcto almacenamiento de residuos de enfermería" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 8, texto: "Sin evidencia de encharcamientos generado por residuos" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 9, texto: "Correcta disposición de lixiviados" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 10, texto: "Área Limpia (Se aceptan residuos de la operación)" },
+        { aspecto: "Orden, aseo y manejo de residuos", num: 11, texto: "Perímetro del centro de acopio limpio" },
+        { aspecto: "Información de seguridad", num: 12, texto: "Normas de seguridad publicadas y aplicadas" },
+        { aspecto: "Información de seguridad", num: 13, texto: "Registros actualizados de volúmenes de residuos" },
+        { aspecto: "Atención de Emergencias", num: 14, texto: "Extintor ubicado según mapa del plan de emergencias, acorde al riesgo, señalizado, presurizado y vigente." },
+        { aspecto: "Roedores y vectores", num: 15, texto: "Presencia de roedores o vectores." },
+        { aspecto: "Roedores y vectores", num: 16, texto: "Trampas para roedores ubicadas según programa y con Sebos" },
+        { aspecto: "Roedores y vectores", num: 17, texto: "Trampas para roedores con señalización de riesgo químico" }
+      ]
+    },
+    {
+      id: "personas",
+      titulo: "PERSONAS",
+      frecuencia: "Frecuencia recomendada cada dos meses",
+      items: [
+        { aspecto: "EPPs", num: 1, texto: "Acordes al riesgo y completos" },
+        { aspecto: "EPPs", num: 2, texto: "Correcto uso de EPP" },
+        { aspecto: "EPPs", num: 3, texto: "Almacenamiento de EPP que evite su deterioro o contaminación" },
+        { aspecto: "Otros", num: 4, texto: "Uso de carné de la empresa" },
+        { aspecto: "Otros", num: 5, texto: "Conocimiento de normas de seguridad y procedimientos de emergencia" },
+        { aspecto: "Otros", num: 6, texto: "No presencia de alimentos en zona de trabajo" },
+        { aspecto: "Otros", num: 7, texto: "Conocimiento en normas para el manejo de residuos" }
+      ]
+    }
+  ];
+
+  document.getElementById("fechaInspeccion").valueAsDate = new Date();
+
+  function renderFormulario() {
+    const contenedor = document.getElementById("formularioBloques");
+    let html = "";
+
+    ESTRUCTURA.forEach((bloque) => {
+      html += `
+        <div class="section-title">
+          <span>${bloque.titulo}</span>
+          <span>${bloque.frecuencia}</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aspecto</th>
+                <th>N°</th>
+                <th>Ítem de Control</th>
+                <th style="width:115px;">No aprovechables</th>
+                <th style="width:115px;">Aprovechables</th>
+                <th style="width:115px;">RESPEL</th>
+                <th style="width:115px;">Vegetales</th>
+                <th style="width:260px;">Observaciones y Evidencia</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const selectsHtml = ZONAS.map((z) => `
+          <td>
+            <select class="eval" id="${z.prefix}_${key}" data-bloque="${bloque.id}" data-zona="${z.key}" data-val="VACIO"
+              onchange="actualizarCalculos(this)">
+              <option value="VACIO" selected>— Sel. —</option>
+              <option value="CUMPLE">✓ Cumple</option>
+              <option value="NO_CUMPLE">✗ No cumple</option>
+              <option value="NA">N/A</option>
+            </select>
+          </td>
+        `).join("");
+
+        html += `
+          <tr>
+            <td class="aspecto">${item.aspecto}</td>
+            <td class="num">${item.num}</td>
+            <td>${item.texto}</td>
+            ${selectsHtml}
+            <td>
+              <div class="obs-cell">
+                <div class="obs-row">
+                  <input type="text" class="obs" id="obs_${key}" placeholder="Observación...">
+                  <label class="btn-foto" id="lbl_foto_${key}">
+                    📷 Foto
+                    <input type="file" accept="image/*" capture="environment" style="display:none;"
+                      onchange="procesarFoto(event, '${key}')">
+                  </label>
+                </div>
+                <div class="preview-wrap" id="prev_wrap_${key}">
+                  <img id="prev_img_${key}" src="" alt="Evidencia">
+                  <button type="button" class="btn-quitar-foto" onclick="quitarFoto('${key}')">Quitar</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      const aplicanCells = ZONAS.map((z) => `<td id="aplican_${z.prefix}_${bloque.id}">0</td>`).join("");
+      const porcCells = ZONAS.map((z) => `<td id="porc_${z.prefix}_${bloque.id}">0%</td>`).join("");
+
+      html += `
+              <tr class="total-row">
+                <td colspan="3" style="text-align:right;">TOTAL REQUISITOS QUE APLICAN</td>
+                ${aplicanCells}
+                <td></td>
+              </tr>
+              <tr class="total-row">
+                <td colspan="3" style="text-align:right;">% CUMPLIMIENTO</td>
+                ${porcCells}
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    });
+
+    contenedor.innerHTML = html;
+    calcularTotales();
+  }
+
+  function procesarFoto(event, key) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const maxSide = 700;
+        let width = img.width, height = img.height;
+        if (width > height && width > maxSide) {
+          height = Math.round((height * maxSide) / width); width = maxSide;
+        } else if (height > maxSide) {
+          width = Math.round((width * maxSide) / height); height = maxSide;
+        }
+        canvas.width = width; canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        const comprimida = canvas.toDataURL("image/jpeg", 0.65);
+        FOTOS_ITEMS[key] = comprimida;
+        document.getElementById(`prev_img_${key}`).src = comprimida;
+        document.getElementById(`prev_wrap_${key}`).style.display = "flex";
+        const lbl = document.getElementById(`lbl_foto_${key}`);
+        lbl.classList.add("cargada");
+        lbl.childNodes[0].nodeValue = "✓ Foto ";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function quitarFoto(key) {
+    delete FOTOS_ITEMS[key];
+    document.getElementById(`prev_img_${key}`).src = "";
+    document.getElementById(`prev_wrap_${key}`).style.display = "none";
+    const lbl = document.getElementById(`lbl_foto_${key}`);
+    lbl.classList.remove("cargada");
+    lbl.childNodes[0].nodeValue = "📷 Foto ";
+  }
+
+  function actualizarCalculos(selectEl) {
+    selectEl.setAttribute("data-val", selectEl.value);
+    calcularTotales();
+  }
+
+  function calcularTotales() {
+    const resumen = {};
+    ESTRUCTURA.forEach((bloque) => {
+      resumen[bloque.id] = {};
+      ZONAS.forEach((z) => {
+        let aplican = 0, cumple = 0;
+        bloque.items.forEach((_, idx) => {
+          const val = document.getElementById(`${z.prefix}_${bloque.id}_${idx}`).value;
+          if (val === "CUMPLE" || val === "NO_CUMPLE") {
+            aplican++;
+            if (val === "CUMPLE") cumple++;
+          }
+        });
+        const porcentaje = aplican > 0 ? Math.round((cumple / aplican) * 100) : 0;
+        document.getElementById(`aplican_${z.prefix}_${bloque.id}`).textContent = aplican;
+        document.getElementById(`porc_${z.prefix}_${bloque.id}`).textContent = porcentaje + "%";
+        resumen[bloque.id][z.key] = { aplican, cumplen: cumple, porcentaje };
+      });
+    });
+    return resumen;
+  }
+
+  function recopilarDatos() {
+    const fecha = document.getElementById("fechaInspeccion").value;
+    const inspector = document.getElementById("realizoInspeccion").value.trim();
+    const totales = calcularTotales();
+    const items = [];
+    const hallazgos = [];
+
+    ESTRUCTURA.forEach((bloque) => {
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const vals = {};
+        const zonasNoCumple = [];
+
+        ZONAS.forEach((z) => {
+          const v = document.getElementById(`${z.prefix}_${key}`).value;
+          vals[z.key] = v === "VACIO" ? "" : v;
+          if (v === "NO_CUMPLE") zonasNoCumple.push(z.label);
+        });
+
+        const obs = document.getElementById(`obs_${key}`).value.trim();
+        const foto = FOTOS_ITEMS[key] || "";
+
+        items.push({
+          key, bloque: bloque.titulo, aspecto: item.aspecto, num: item.num, texto: item.texto,
+          noAprov: vals.noAprov, aprov: vals.aprov, respel: vals.respel, veg: vals.veg,
+          observacion: obs, fotoBase64: foto
+        });
+
+        if (zonasNoCumple.length > 0) {
+          hallazgos.push(`- [${bloque.titulo} #${item.num} - ${zonasNoCumple.join(", ")}]: ${item.texto}${obs ? " (Obs: " + obs + ")" : ""}${foto ? " [Con evidencia fotográfica]" : ""}`);
+        }
+      });
+    });
+
+    return { fecha, inspector, totales, items, hallazgos, noCumpleCount: hallazgos.length };
+  }
+
+  function generarDictamen() {
+    const d = recopilarDatos();
+    const t = d.totales;
+    const fmt = (b) => `No Aprov: ${b.noAprov.porcentaje}% | Aprov: ${b.aprov.porcentaje}% | RESPEL: ${b.respel.porcentaje}% | Vegetales: ${b.veg.porcentaje}%`;
+
+    let texto = `DICTAMEN DE INSPECCIÓN INTEGRAL - ZONAS DE ACOPIO DE RESIDUOS (${d.fecha || "Sin fecha"})\n`;
+    texto += `Inspector: ${d.inspector || "No registrado"}\n`;
+    texto += `• Instalaciones: ${fmt(t.instalaciones)}\n`;
+    texto += `• Proceso: ${fmt(t.proceso)}\n`;
+    texto += `• Personas: ${fmt(t.personas)}\n\n`;
+
+    if (d.hallazgos.length === 0) {
+      texto += `CONCEPTO: CONFORME. No se evidenciaron desviaciones en los requisitos evaluados.`;
+    } else {
+      texto += `CONCEPTO: REQUIERE PLAN DE ACCIÓN (${d.hallazgos.length} hallazgo(s) detectado(s)):\n`;
+      texto += d.hallazgos.join("\n");
+    }
+
+    document.getElementById("textoDictamen").value = texto;
+    return texto;
+  }
+
+  async function enviarABaseDatos() {
+    const datos = recopilarDatos();
+    if (!datos.fecha || !datos.inspector) {
+      alert("Por favor completa la Fecha y el nombre de quien realizó la inspección.");
+      return;
+    }
+    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf("PEGA_AQUI") !== -1) {
+      alert("Primero pega la URL de tu implementación de Apps Script en APPS_SCRIPT_URL.");
+      return;
+    }
+    if (!document.getElementById("textoDictamen").value.trim()) {
+      generarDictamen();
+    }
+    datos.dictamen = document.getElementById("textoDictamen").value.trim();
+
+    const btn = document.getElementById("btnGuardar");
+    const estado = document.getElementById("estadoEnvio");
+    btn.disabled = true;
+    btn.textContent = "Guardando datos y fotos...";
+    guardandoDatos = true;
+
+    try {
+      const resp = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(datos)
+      });
+      const textoResp = await resp.text();
+      let jsonResp = null;
+      try { jsonResp = JSON.parse(textoResp); } catch (_) {}
+
+      estado.style.display = "block";
+      if (jsonResp && jsonResp.status === "error") {
+        estado.style.background = "#fee2e2";
+        estado.style.color = "#991b1b";
+        estado.textContent = "Error del servidor: " + jsonResp.message;
+      } else if (jsonResp && jsonResp.status === "ok") {
+        estado.style.background = "#dcfce7";
+        estado.style.color = "#166534";
+        estado.textContent = "✓ Guardado correctamente (" + jsonResp.id + "). Revisa tu Google Sheets.";
+      } else {
+        estado.style.background = "#fef9c3";
+        estado.style.color = "#854d0e";
+        estado.textContent = "Respuesta recibida (" + resp.status + "): " + textoResp;
+      }
+    } catch (error) {
+      estado.style.display = "block";
+      estado.style.background = "#fee2e2";
+      estado.style.color = "#991b1b";
+      estado.textContent = "Error al enviar los datos: " + error.message;
+    } finally {
+      guardandoDatos = false;
+      btn.disabled = false;
+      btn.textContent = "Guardar en Base de Datos";
+    }
+  }
+
+  async function exportarExcel() {
+    const d = recopilarDatos();
+    const dictamen = document.getElementById("textoDictamen").value.trim() || generarDictamen();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Acopio Residuos");
+
+    ws.columns = [
+      { width: 22 }, { width: 7 }, { width: 46 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 12 }, { width: 26 }, { width: 16 }
+    ];
+
+    ws.mergeCells("A1:I1");
+    ws.getCell("A1").value = "FALCON FARMS DE COLOMBIA SA - FINCA TORREMOLINOS | INSPECCIONES INTEGRALES ZONAS DE ACOPIO DE RESIDUOS";
+    ws.getCell("A1").font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+    ws.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2A8B37" } };
+    ws.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+
+    ws.addRow(["FECHA:", d.fecha, "REALIZÓ INSPECCIÓN:", d.inspector, "VERSIÓN:", "1 (feb-26)", "", "", ""]);
+
+    const simbolo = (v) => v === "CUMPLE" ? "✓" : (v === "NO_CUMPLE" ? "✗" : (v === "NA" ? "N/A" : ""));
+
+    ESTRUCTURA.forEach((bloque) => {
+      ws.addRow([]);
+      const rSec = ws.addRow([`${bloque.titulo} (${bloque.frecuencia})`]);
+      ws.mergeCells(`A${rSec.number}:I${rSec.number}`);
+      rSec.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      rSec.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2A8B37" } };
+
+      const rHead = ws.addRow(["Aspecto", "N°", "Ítem de Control", "No aprovechables", "Aprovechables", "RESPEL", "Vegetales", "Observaciones", "Evidencia Foto"]);
+      rHead.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } }; });
+
+      bloque.items.forEach((item, idx) => {
+        const key = `${bloque.id}_${idx}`;
+        const vals = ZONAS.map(z => simbolo(document.getElementById(`${z.prefix}_${key}`).value));
+        const obs = document.getElementById(`obs_${key}`).value.trim();
+        const foto = FOTOS_ITEMS[key];
+
+        const row = ws.addRow([item.aspecto, item.num, item.texto, vals[0], vals[1], vals[2], vals[3], obs, ""]);
+        [2, 4, 5, 6, 7].forEach(colIdx => { row.getCell(colIdx).alignment = { horizontal: "center", vertical: "middle" }; });
+
+        if (foto) {
+          row.height = 65;
+          const imgId = wb.addImage({ base64: foto, extension: "jpeg" });
+          ws.addImage(imgId, { tl: { col: 8.1, row: row.number - 0.9 }, ext: { width: 80, height: 80 } });
+        }
+      });
+
+      const tot = d.totales[bloque.id];
+      const rAp = ws.addRow(["", "", "TOTAL REQUISITOS QUE APLICAN", tot.noAprov.aplican, tot.aprov.aplican, tot.respel.aplican, tot.veg.aplican, "", ""]);
+      const rPo = ws.addRow(["", "", "% CUMPLIMIENTO", tot.noAprov.porcentaje + "%", tot.aprov.porcentaje + "%", tot.respel.porcentaje + "%", tot.veg.porcentaje + "%", "", ""]);
+      [rAp, rPo].forEach(r => r.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFECFDF5" } }; }));
+    });
+
+    ws.addRow([]);
+    const rDic = ws.addRow(["DICTAMEN FINAL:"]);
+    rDic.getCell(1).font = { bold: true };
+    const rDicTxt = ws.addRow([dictamen]);
+    ws.mergeCells(`A${rDicTxt.number}:I${rDicTxt.number}`);
+    rDicTxt.getCell(1).alignment = { wrapText: true };
+    rDicTxt.height = 95;
+
+    const buffer = await wb.xlsx.writeBuffer();
+    saveAs(new Blob([buffer]), `Inspeccion_Acopio_Residuos_${d.fecha || "sin_fecha"}.xlsx`);
+  }
+
+  function tieneProgreso() {
+    const inspector = document.getElementById("realizoInspeccion")?.value.trim();
+    const dictamen = document.getElementById("textoDictamen")?.value.trim();
+    const tieneFotos = Object.keys(FOTOS_ITEMS).length > 0;
+    const tieneObs = Array.from(document.querySelectorAll("input.obs")).some(el => el.value.trim() !== "");
+    const tieneSelect = Array.from(document.querySelectorAll("select.eval")).some(el => el.value !== "VACIO");
+    return Boolean(inspector || dictamen || tieneFotos || tieneObs || tieneSelect);
+  }
+
+  window.addEventListener("beforeunload", function (e) {
+    if (!guardandoDatos && tieneProgreso()) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  function mostrarAlertaGesto() {
+    const ahora = Date.now();
+    if (ahora - ultimaAlertaGesto < 4000) return;
+    if (!tieneProgreso()) return;
+    ultimaAlertaGesto = ahora;
+    document.getElementById("alertaGestoRapido").style.display = "flex";
+  }
+
+  function cerrarAlertaGesto() {
+    document.getElementById("alertaGestoRapido").style.display = "none";
+  }
+
+  function limpiarFormularioConAviso() {
+    if (!confirm("¿Seguro que deseas borrar lo que llevas diligenciado y cancelar esta inspección?")) return;
+    document.getElementById("realizoInspeccion").value = "";
+    document.getElementById("textoDictamen").value = "";
+    Object.keys(FOTOS_ITEMS).forEach(k => delete FOTOS_ITEMS[k]);
+    renderFormulario();
+    cerrarAlertaGesto();
+  }
+
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length === 1) {
+      inicioY = e.touches[0].clientY;
+      inicioTiempo = Date.now();
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", function (e) {
+    if (e.touches.length !== 1 || !tieneProgreso()) return;
+    const actualY = e.touches[0].clientY;
+    const deltaY = inicioY - actualY;
+    const dt = Math.max(Date.now() - inicioTiempo, 1);
+    const velocidad = deltaY / dt;
+
+    if (deltaY > 180 && velocidad > 1.35) {
+      mostrarAlertaGesto();
+    }
+  }, { passive: true });
+
+  renderFormulario();
+</script>
+</body>
+</html>
